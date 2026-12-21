@@ -93,6 +93,7 @@ pub const DINPUT_KEYS: Lazy<HashMap<Key, u32>> = Lazy::new(|| HashMap::from([
 pub enum GameVersion {
     V101,
     V102,
+    V104,
     BAG,
     Debug,
 }
@@ -115,6 +116,7 @@ lazy_static! {
         let mut versions = HashMap::new();
         versions.insert(106266624, GameVersion::V101);
         versions.insert(26177536, GameVersion::V102);
+        versions.insert(25944064, GameVersion::V104);
         versions.insert(26476544, GameVersion::BAG);
         // versions.insert(0, GameVersion::Debug);
         versions
@@ -145,6 +147,18 @@ lazy_static! {
                 // teleport_wrapper: 0,
                 loading_flag: 0x14005F4,
                 cutscene_flag: 0x102A244,
+            },
+            GameVersion::V104 => Offsets {
+                process_start: GetModuleHandleA(PCSTR::null()).unwrap().0,
+                player_actor: 0x1020C88,
+                player_position: 0x50,
+                player_rotation: 0x90,
+                view_matrix: 0x11556F0,
+                camera_rotation: 0x1020FA0,
+                teleport_function: 0x4f0FA0,
+                // teleport_wrapper: 0,
+                loading_flag: 0x1400964,
+                cutscene_flag: 0x102A584,
             },
             _ => {
                 panic!("Game version not yet supported!");
