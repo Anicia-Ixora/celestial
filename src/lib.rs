@@ -8,13 +8,21 @@ use windows::core::HRESULT;
 use windows::Win32::System::Console::AllocConsole;
 use windows::Win32::System::SystemServices::{DLL_PROCESS_ATTACH, DLL_PROCESS_DETACH};
 use windows::Win32::Foundation::{BOOL, HMODULE, LPARAM, LRESULT, RECT, WPARAM};
-use windows::Win32::Graphics::Dxgi::{IDXGISwapChain, DXGI_SWAP_CHAIN_DESC};
-use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT;
-use windows::Win32::Graphics::Direct3D11::{ID3D11DeviceContext, ID3D11RenderTargetView, ID3D11DepthStencilView};
+use windows::Win32::Graphics::Dxgi::{
+    IDXGISwapChain, DXGI_SWAP_CHAIN_DESC, DXGI_SWAP_EFFECT_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT,
+};
+use windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_FORMAT, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_MODE_DESC, DXGI_SAMPLE_DESC,
+};
+use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
+use windows::Win32::Graphics::Direct3D11::{
+    D3D11CreateDeviceAndSwapChain, D3D11_CREATE_DEVICE_FLAG, D3D11_SDK_VERSION,
+    ID3D11DepthStencilView, ID3D11Device, ID3D11DeviceContext, ID3D11RenderTargetView,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallWindowProcW, GetClientRect, SetWindowLongPtrA,
-    GWLP_WNDPROC, WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP,
-    WNDPROC,
+    CallWindowProcW, CreateWindowExA, DestroyWindow, GetClientRect, SetWindowLongPtrA,
+    GWLP_WNDPROC, WINDOW_EX_STYLE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN,
+    WM_RBUTTONUP, WNDPROC, WS_OVERLAPPEDWINDOW,
 };
 
 use windows::Win32::System::LibraryLoader::GetModuleHandleA;
@@ -53,10 +61,123 @@ use ui::*;
 use events::*;
 use config::*;
 
-use ocular;
 use pintar::Pintar;
 
 use crate::gamedata::DINPUT_KEYS;
+
+type PresentFn = extern "system" fn(this: IDXGISwapChain, sync_interval: u32, flags: u32) -> HRESULT;
+type ResizeBuffersFn = extern "system" fn(
+    this: IDXGISwapChain,
+    buffer_count: u32,
+    width: u32,
+    height: u32,
+    new_format: DXGI_FORMAT,
+    swap_chain_flags: u32,
+) -> HRESULT;
+type OMSetRenderTargetsFn = extern "system" fn(
+    context: ID3D11DeviceContext,
+    num_views: u32,
+    render_target_views: *const Option<ID3D11RenderTargetView>,
+    depth_stencil_view: Option<ID3D11DepthStencilView>,
+);
+
+static mut PRESENT_HOOK: Option<GenericDetour<PresentFn>> = None;
+static mut RESIZE_BUFFERS_HOOK: Option<GenericDetour<ResizeBuffersFn>> = None;
+static mut OM_SET_RENDER_TARGETS_HOOK: Option<GenericDetour<OMSetRenderTargetsFn>> = None;
+
+/// Creates a temporary hidden window + D3D11 device/swapchain to read vtable pointers,
+/// installs the three hooks, then immediately releases the dummy COM objects and destroys
+/// the hidden window. Unlike ocular-rs's leaked swapchain on `GetForegroundWindow()`, this
+/// never conflicts with NieR:Automata 1.04's `DXGI_SWAP_EFFECT_FLIP_DISCARD` swapchain.
+fn install_d3d11_hooks() {
+    unsafe {
+        let hwnd = CreateWindowExA(
+            WINDOW_EX_STYLE(0),
+            windows::core::PCSTR(b"STATIC\0".as_ptr()),
+            windows::core::PCSTR(b"\0".as_ptr()),
+            WS_OVERLAPPEDWINDOW,
+            0,
+            0,
+            1,
+            1,
+            None,
+            None,
+            None,
+            None,
+        );
+
+        let sd = DXGI_SWAP_CHAIN_DESC {
+            BufferCount: 1,
+            BufferDesc: DXGI_MODE_DESC {
+                Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+                ..Default::default()
+            },
+            BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
+            OutputWindow: hwnd,
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
+            Windowed: BOOL(1),
+            SwapEffect: DXGI_SWAP_EFFECT_DISCARD,
+            ..Default::default()
+        };
+
+        let mut p_swap_chain: Option<IDXGISwapChain> = None;
+        let mut p_device: Option<ID3D11Device> = None;
+        let mut p_device_context: Option<ID3D11DeviceContext> = None;
+
+        D3D11CreateDeviceAndSwapChain(
+            None,
+            D3D_DRIVER_TYPE_HARDWARE,
+            None,
+            D3D11_CREATE_DEVICE_FLAG(0),
+            None,
+            D3D11_SDK_VERSION,
+            Some(&sd),
+            Some(&mut p_swap_chain),
+            Some(&mut p_device),
+            Some(std::ptr::null_mut()),
+            Some(&mut p_device_context),
+        )
+        .expect("D3D11CreateDeviceAndSwapChain failed");
+
+        let swap_chain = p_swap_chain.expect("No SwapChain found");
+        let _device = p_device.expect("No Device found");
+        let device_context = p_device_context.expect("No DeviceContext found");
+
+        let present_hook = GenericDetour::<PresentFn>::new(
+            std::mem::transmute(swap_chain.vtable().Present),
+            hk_present,
+        )
+        .expect("Failed to hook Present");
+        let _ = present_hook.enable();
+        PRESENT_HOOK = Some(present_hook);
+
+        let resize_hook = GenericDetour::<ResizeBuffersFn>::new(
+            std::mem::transmute(swap_chain.vtable().ResizeBuffers),
+            hk_resize_buffers,
+        )
+        .expect("Failed to hook ResizeBuffers");
+        let _ = resize_hook.enable();
+        RESIZE_BUFFERS_HOOK = Some(resize_hook);
+
+        let om_hook = GenericDetour::<OMSetRenderTargetsFn>::new(
+            std::mem::transmute(device_context.vtable().OMSetRenderTargets),
+            hk_om_set_render_targets,
+        )
+        .expect("Failed to hook OMSetRenderTargets");
+        let _ = om_hook.enable();
+        OM_SET_RENDER_TARGETS_HOOK = Some(om_hook);
+
+        drop(device_context);
+        drop(_device);
+        drop(swap_chain);
+        if hwnd.0 != 0 {
+            let _ = DestroyWindow(hwnd);
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ScreenDimensions {
@@ -306,7 +427,7 @@ extern "system" fn hk_present(this: IDXGISwapChain, sync_interval: u32, flags: u
     }
 
     // Call and return the result of the original method.
-    ocular::get_present().expect("Uh oh. Present isn't hooked?!").call(this, sync_interval, flags)
+    unsafe { PRESENT_HOOK.as_ref() }.expect("Uh oh. Present isn't hooked?!").call(this, sync_interval, flags)
 }
 
 extern "system" fn hk_resize_buffers(
@@ -332,10 +453,10 @@ extern "system" fn hk_resize_buffers(
 
         if let Some(egui_renderer) = EGUI_RENDERER.as_mut() {
             result = egui_renderer.resize_buffers(&this, || {
-                ocular::get_resize_buffers().unwrap().call(this.clone(), buffer_count, width, height, new_format, swap_chain_flags).ok()
+                RESIZE_BUFFERS_HOOK.as_ref().unwrap().call(this.clone(), buffer_count, width, height, new_format, swap_chain_flags).ok()
             }).unwrap()
         } else {
-            result = ocular::get_resize_buffers().unwrap().call(this.clone(), buffer_count, width, height, new_format, swap_chain_flags).ok();
+            result = RESIZE_BUFFERS_HOOK.as_ref().unwrap().call(this.clone(), buffer_count, width, height, new_format, swap_chain_flags).ok();
         }
 
         if let Some(pintar) = PINTAR.as_mut() {
@@ -357,7 +478,7 @@ extern "system" fn hk_om_set_render_targets(
             pintar.find_view_resources((*render_target_views).clone(), depth_stencil_view.clone());
         }
     }
-    ocular::get_om_set_render_targets().expect("Uh oh. OMSetRenderTargets isn't hooked?!").call(context, num_views, render_target_views, depth_stencil_view)
+    unsafe { OM_SET_RENDER_TARGETS_HOOK.as_ref() }.expect("Uh oh. OMSetRenderTargets isn't hooked?!").call(context, num_views, render_target_views, depth_stencil_view)
 }
 
 unsafe extern "system" fn new_wndproc(
@@ -545,9 +666,7 @@ fn main() {
         KEYBOARD_GET_DEVICE_STATE_HOOK.enable().unwrap();
     }
 
-    ocular::hook_present(hk_present);
-    ocular::hook_resize_buffers(hk_resize_buffers);
-    ocular::hook_om_set_render_targets(hk_om_set_render_targets);
+    install_d3d11_hooks();
 }
 
 #[no_mangle]
