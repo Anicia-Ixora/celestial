@@ -1365,7 +1365,7 @@ fn draw_credits_tab(ui: &mut egui::Ui) {
         .spacing(egui::vec2(40.0, 4.0) * scale)
         .striped(true)
         .show(ui, |ui| {
-            ui.hyperlink_to(RichText::new("Hellbufl").size(FONT_SIZE * scale), "https://github.com/Hellbufl");
+            ui.hyperlink_to(RichText::new("Anicia").size(FONT_SIZE * scale), "https://github.com/Anicia-Ixora");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(RichText::new("Author").size(FONT_SIZE * scale)); });
             ui.end_row();
 

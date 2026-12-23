@@ -487,7 +487,7 @@ dependencies = [
 [[package]]
 name = "egui-directx11"
 version = "0.1.0"
-source = "git+https://github.com/Hellbufl/egui-directx.git#dc1d446d22e564deee76b4be4802bb8f9d5b0a01"
+source = "git+https://github.com/Anicia-Ixora/egui-directx.git#dc1d446d22e564deee76b4be4802bb8f9d5b0a01"
 dependencies = [
  "arboard",
  "egui",
@@ -499,7 +499,7 @@ dependencies = [
 [[package]]
 name = "egui-keybind"
 version = "0.3.0"
-source = "git+https://github.com/Hellbufl/egui-keybind.git#c2a5b7def7285ab33ff5a52a4b9769406e76c661"
+source = "git+https://github.com/Anicia-Ixora/egui-keybind.git#c2a5b7def7285ab33ff5a52a4b9769406e76c661"
 dependencies = [
  "egui",
  "serde",
@@ -508,7 +508,7 @@ dependencies = [
 [[package]]
 name = "egui-win32"
 version = "0.1.0"
-source = "git+https://github.com/Hellbufl/egui-directx.git#dc1d446d22e564deee76b4be4802bb8f9d5b0a01"
+source = "git+https://github.com/Anicia-Ixora/egui-directx.git#dc1d446d22e564deee76b4be4802bb8f9d5b0a01"
 dependencies = [
  "clipboard-win 4.5.0",
  "egui",
@@ -1258,7 +1258,7 @@ checksum = "3b3cff922bd51709b605d9ead9aa71031d81447142d828eb4a6eba76fe619f9b"
 [[package]]
 name = "pintar"
 version = "0.1.0"
-source = "git+https://github.com/Hellbufl/pintar.git#7bb3fdb5815b686581f842b17da0aa0e38bebf2b"
+source = "git+https://github.com/Anicia-Ixora/pintar.git#7bb3fdb5815b686581f842b17da0aa0e38bebf2b"
 dependencies = [
  "directx_math",
  "tracing",

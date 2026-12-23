@@ -10,13 +10,13 @@ use windows::core::{GUID, HRESULT, PCSTR, IUnknown};
 use windows::Win32::Foundation::HMODULE;
 
 // dxgi
-type CreateDXGIFactoryFn = unsafe extern "stdcall" fn(
+type CreateDXGIFactoryFn = unsafe extern "system" fn(
     riid: *const GUID,
     ppfactory: *mut *mut c_void,
 ) -> HRESULT;
 
 #[no_mangle]
-unsafe extern "stdcall" fn tether_CreateDXGIFactory(
+unsafe extern "system" fn tether_CreateDXGIFactory(
     riid: *const GUID,
     ppfactory: *mut *mut c_void,
 ) -> HRESULT {
@@ -26,13 +26,13 @@ unsafe extern "stdcall" fn tether_CreateDXGIFactory(
     createdxgifactory(riid, ppfactory)
 }
 
-type CreateDXGIFactory1Fn = unsafe extern "stdcall" fn(
+type CreateDXGIFactory1Fn = unsafe extern "system" fn(
     riid: *const GUID,
     ppfactory: *mut *mut c_void,
 ) -> HRESULT;
 
 #[no_mangle]
-unsafe extern "stdcall" fn tether_CreateDXGIFactory1(
+unsafe extern "system" fn tether_CreateDXGIFactory1(
     riid: *const GUID,
     ppfactory: *mut *mut c_void,
 ) -> HRESULT {
@@ -42,14 +42,14 @@ unsafe extern "stdcall" fn tether_CreateDXGIFactory1(
     createdxgifactory1(riid, ppfactory)
 }
 
-type CreateDXGIFactory2Fn = unsafe extern "stdcall" fn(
+type CreateDXGIFactory2Fn = unsafe extern "system" fn(
     flags: u32,
     riid: *const GUID,
     ppfactory: *mut *mut c_void,
 ) -> HRESULT;
 
 #[no_mangle]
-unsafe extern "stdcall" fn tether_CreateDXGIFactory2(
+unsafe extern "system" fn tether_CreateDXGIFactory2(
     flags: u32,
     riid: *const GUID,
     ppfactory: *mut *mut c_void,
@@ -61,7 +61,7 @@ unsafe extern "stdcall" fn tether_CreateDXGIFactory2(
 }
 
 // dinput8
-type DirectInput8CreateFn = unsafe extern "stdcall" fn(
+type DirectInput8CreateFn = unsafe extern "system" fn(
     hinst: HMODULE,
     dwversion: u32,
     riidltf: *const GUID,
@@ -70,7 +70,7 @@ type DirectInput8CreateFn = unsafe extern "stdcall" fn(
 ) -> HRESULT;
 
 #[no_mangle]
-unsafe extern "stdcall" fn tether_DirectInput8Create(
+unsafe extern "system" fn tether_DirectInput8Create(
     hinst: HMODULE,
     dwversion: u32,
     riidltf: *const GUID,
@@ -84,7 +84,7 @@ unsafe extern "stdcall" fn tether_DirectInput8Create(
 }
 
 // d3d11
-type D3D11CreateDeviceFn = unsafe extern "stdcall" fn(
+type D3D11CreateDeviceFn = unsafe extern "system" fn(
     adapter: *mut c_void,
     driver_type: u32,
     software: *mut c_void,
@@ -98,7 +98,7 @@ type D3D11CreateDeviceFn = unsafe extern "stdcall" fn(
 ) -> HRESULT;
 
 #[no_mangle]
-unsafe extern "stdcall" fn tether_D3D11CreateDevice(
+unsafe extern "system" fn tether_D3D11CreateDevice(
     adapter: *mut c_void,
     driver_type: u32,
     software: *mut c_void,
@@ -116,7 +116,7 @@ unsafe extern "stdcall" fn tether_D3D11CreateDevice(
     d3d11createdevice(adapter, driver_type, software, flags, feature_levels, feature_levels_count, sdk_version, device, feature_level, immediate_context)
 }
 
-type D3D11CreateDeviceAndSwapChainFn = unsafe extern "stdcall" fn(
+type D3D11CreateDeviceAndSwapChainFn = unsafe extern "system" fn(
     adapter: *mut c_void,
     driver_type: u32,
     software: *mut c_void,
@@ -132,7 +132,7 @@ type D3D11CreateDeviceAndSwapChainFn = unsafe extern "stdcall" fn(
 ) -> HRESULT;
 
 #[no_mangle]
-unsafe extern "stdcall" fn tether_D3D11CreateDeviceAndSwapChain(
+unsafe extern "system" fn tether_D3D11CreateDeviceAndSwapChain(
     adapter: *mut c_void,
     driver_type: u32,
     software: *mut c_void,

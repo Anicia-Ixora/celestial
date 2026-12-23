@@ -163,6 +163,9 @@ unsafe fn init_globals(this: &IDXGISwapChain) {
         pintar.add_default_vertex_group(TRIGGERS_GROUP.to_string());
         pintar.add_default_vertex_group(TELEPORTS_GROUP.to_string());
         pintar.add_default_vertex_group(SHAPES_GROUP.to_string());
+
+        // pintar.add_custom_vertex_group::<pintar::default_elements::DefaultVertex, pintar::default_elements::DefaultConstants>("disc".to_string(), include_bytes!("../assets/shaders/disc_vs.cso"), include_bytes!("../assets/shaders/disc_ps.cso"), &pintar::default_elements::DEFAULT_IED);
+
         PINTAR = Some(pintar);
     }
 
@@ -204,10 +207,18 @@ extern "system" fn hk_present(this: IDXGISwapChain, sync_interval: u32, flags: u
         if let Some(pintar) = PINTAR.as_mut() {
             let view_proj = gamedata::get_view_matrix();
 
+            // pintar.clear_all_vertex_groups();
+
             pintar.set_default_view_proj(view_proj);
 
-            let line_vertex_group: &mut pintar::vertex_group::VertexGroup<pintar::default_elements::LineVertex, pintar::default_elements::DefaultConstants> = pintar.get_vertex_group_as(RECORDING_GROUP.to_string()).unwrap();
-            line_vertex_group.constants.view_proj = XMMatrix::from(&view_proj);
+            // let test_vertex_group: &mut pintar::vertex_group::VertexGroup<pintar::default_elements::DefaultVertex, pintar::default_elements::DefaultConstants> = pintar.get_vertex_group_as("disc".to_string()).unwrap();
+            // test_vertex_group.constants.view_proj = XMMatrix::from(&view_proj);
+
+            // pintar.clear_vertex_group("disc".to_string());
+            // pintar.add_default_mesh("disc".to_string(), pintar::wavefront::load("V:\\Documents\\_Programming\\Rust\\celestial-rs\\assets\\models\\disc.obj".to_string()).unwrap().rotate([std::f32::consts::PI / 4., 0., 0.]).translate(gamedata::get_player_position()));
+
+            let recording_vertex_group: &mut pintar::vertex_group::VertexGroup<pintar::default_elements::LineVertex, pintar::default_elements::DefaultConstants> = pintar.get_vertex_group_as(RECORDING_GROUP.to_string()).unwrap();
+            recording_vertex_group.constants.view_proj = XMMatrix::from(&view_proj);
 
             let line_vertex_group: &mut pintar::vertex_group::VertexGroup<pintar::default_elements::LineVertex, pintar::default_elements::DefaultConstants> = pintar.get_vertex_group_as(PATHS_GROUP.to_string()).unwrap();
             line_vertex_group.constants.view_proj = XMMatrix::from(&view_proj);
